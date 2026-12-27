@@ -61,7 +61,7 @@ jobs:
       - name: Collect installers
         run: |
           mkdir installers
-          find src-tauri/target -path '*/release/bundle/*' -type f \
+          find src-tauri/target -path '*/release/bundle/*' -type f -name 'LeadFlow*' \
             \( -name '*-setup.exe' -o -name '*.dmg' -o -name '*.deb' -o -name '*.AppImage' \) -exec cp {} installers/ \;
           # GitHub replaces spaces in asset names, so do it here in one predictable way.
           for f in installers/*\ *; do [ -e "$f" ] && mv "$f" "${f// /-}"; done
