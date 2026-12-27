@@ -12,7 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Skeleton } from "@/components/ui/skeleton";
 import { providerKinds } from "@/lib/ai";
 import { api, type Model, type Provider } from "@/lib/api";
-import { dateTime, usd } from "@/lib/format";
+import { count, dateTime, usd } from "@/lib/format";
 import { useAction } from "@/lib/hooks";
 
 type Open =
@@ -27,7 +27,7 @@ export function ProvidersPage() {
   const [open, setOpen] = useState<Open | null>(null);
   const client = useQueryClient();
   const refresh = () => void client.invalidateQueries();
-  const test = useAction(api.testProvider, (found) => `Connected. ${found.length} models on offer.`);
+  const test = useAction(api.testProvider, (found) => `Connected. ${count(found.length, "model")} on offer.`);
   const check = (id: string) => test.mutate(id, { onError: refresh });
   const remove = useAction(api.deleteProvider, "Provider deleted");
   const failed = providers.error ? providers : models;
@@ -108,6 +108,7 @@ interface SectionProps {
 function ProviderSection({ provider, models, testing, onTest, onOpen }: SectionProps) {
   const setDefault = useAction(api.setDefaultModel, "Default model changed");
   const remove = useAction(api.deleteModel, "Model removed");
+  const [removing, setRemoving] = useState<Model | null>(null);
   return (
     <section aria-label={provider.name} className="border-b py-5">
       <div className="flex items-start justify-between gap-4">
@@ -149,8 +150,8 @@ function ProviderSection({ provider, models, testing, onTest, onOpen }: SectionP
           {models.map((m) => (
             <li key={m.id} className="flex items-center gap-3 py-2">
               <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-2 truncate font-medium">
-                  {m.name} {m.is_default && <Badge variant="secondary">Default</Badge>}
+                <p className="flex items-center gap-2 font-medium">
+                  <span className="truncate">{m.name}</span> {m.is_default && <Badge variant="secondary">Default</Badge>}
                 </p>
                 <p className="truncate text-muted-foreground">
                   {m.model}
@@ -174,7 +175,7 @@ function ProviderSection({ provider, models, testing, onTest, onOpen }: SectionP
                 <DropdownMenuContent align="end">
                   {!m.is_default && <DropdownMenuItem onSelect={() => setDefault.mutate(m.id)}>Make default</DropdownMenuItem>}
                   <DropdownMenuItem onSelect={() => onOpen({ type: "model", provider, model: m })}>Edit</DropdownMenuItem>
-                  <DropdownMenuItem variant="destructive" onSelect={() => remove.mutate(m.id)}>
+                  <DropdownMenuItem variant="destructive" onSelect={() => setRemoving(m)}>
                     Remove
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -183,6 +184,15 @@ function ProviderSection({ provider, models, testing, onTest, onOpen }: SectionP
           ))}
         </ul>
       )}
+      <Confirm
+        open={removing !== null}
+        title={`Remove ${removing?.name}?`}
+        action="Remove model"
+        onClose={() => setRemoving(null)}
+        onConfirm={() => removing && remove.mutate(removing.id)}
+      >
+        Its prices and settings are deleted. Past usage stays in your reports.
+      </Confirm>
     </section>
   );
 }
@@ -196,7 +206,7 @@ function Usage() {
       <h2 className="font-semibold">Last 30 days</h2>
       <table className="mt-3 w-full tabular-nums">
         <thead className="text-left text-muted-foreground">
-          <tr className="border-b [&>th]:py-1.5 [&>th]:font-normal">
+          <tr className="border-b [&>th]:py-1.5 [&>th]:pl-4 [&>th]:font-normal [&>th]:whitespace-nowrap [&>th:first-child]:pl-0">
             <th>Model</th>
             <th className="text-right">Requests</th>
             <th className="text-right">Failed</th>
@@ -207,7 +217,7 @@ function Usage() {
         </thead>
         <tbody>
           {data.map((u) => (
-            <tr key={`${u.provider_name}/${u.model}`} className="border-b [&>td]:py-1.5">
+            <tr key={`${u.provider_name}/${u.model}`} className="border-b [&>td]:py-1.5 [&>td]:pl-4 [&>td:first-child]:pl-0 [&>td:first-child]:break-all">
               <td>
                 {u.model} <span className="text-muted-foreground">{u.provider_name}</span>
               </td>

@@ -191,5 +191,5 @@ export const records: Record<Entity, RecordConfig> = {
 
 export function DueDate({ value }: { value: string | null }) {
   if (!value) return null;
-  return <span className={isOverdue(value) ? "text-destructive" : undefined}>{date(value)}</span>;
+  return <span className={`whitespace-nowrap ${isOverdue(value) ? "text-destructive" : ""}`}>{date(value)}</span>;
 }

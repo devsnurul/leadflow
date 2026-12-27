@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Choice } from "@/components/choice";
 import { Confirm } from "@/components/confirm";
-import { PageHeader } from "@/components/states";
+import { ErrorState, PageHeader } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,7 +27,7 @@ function Section({ title, description, children }: { title: string; description:
 
 export function SettingsPage() {
   const { data: settings } = useSettings();
-  const { data: stages } = useStages();
+  const { data: stages, error, refetch } = useStages();
   const { data: info } = useQuery({ queryKey: ["app-info"], queryFn: api.appInfo });
   return (
     <>
@@ -36,6 +36,7 @@ export function SettingsPage() {
         {settings && <General initial={settings} />}
         {/* Remounts after a save, so new stages pick up their real ids. */}
         {stages && <Pipeline key={stages.map((s) => s.id).join()} initial={stages} />}
+        {error && !stages && <ErrorState error={error} retry={() => void refetch()} />}
         <CustomFields />
         <p className="py-6 text-muted-foreground">LeadFlow AI {info?.version}</p>
       </div>
@@ -46,6 +47,7 @@ export function SettingsPage() {
 function General({ initial }: { initial: Settings }) {
   const [form, setForm] = useState(initial);
   const save = useAction(api.updateSettings, "Settings saved");
+  const nameOk = form.workspace_name.trim() !== "";
   const currencyOk = isCurrency(form.default_currency);
   return (
     <Section title="General" description="Used across the app and as defaults for new deals.">
@@ -58,7 +60,8 @@ function General({ initial }: { initial: Settings }) {
       >
         <div className="space-y-1.5">
           <Label htmlFor="workspace">Workspace name</Label>
-          <Input id="workspace" value={form.workspace_name} onChange={(e) => setForm({ ...form, workspace_name: e.target.value })} />
+          <Input id="workspace" aria-invalid={!nameOk} aria-describedby="workspace-error" value={form.workspace_name} onChange={(e) => setForm({ ...form, workspace_name: e.target.value })} />
+          {!nameOk && <p id="workspace-error" className="text-xs text-destructive">Workspace name is required.</p>}
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="owner">Your name</Label>
@@ -72,9 +75,11 @@ function General({ initial }: { initial: Settings }) {
               className="w-28 uppercase"
               maxLength={3}
               aria-invalid={!currencyOk}
+              aria-describedby="currency-error"
               value={form.default_currency}
               onChange={(e) => setForm({ ...form, default_currency: e.target.value })}
             />
+            {!currencyOk && <p id="currency-error" className="text-xs text-destructive">Enter a currency code such as USD.</p>}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="theme">Theme</Label>
@@ -88,7 +93,7 @@ function General({ initial }: { initial: Settings }) {
             />
           </div>
         </div>
-        <Button size="sm" type="submit" disabled={save.isPending || !currencyOk || !form.workspace_name.trim()}>
+        <Button size="sm" type="submit" disabled={save.isPending || !currencyOk || !nameOk}>
           Save
         </Button>
       </form>
@@ -115,9 +120,9 @@ function Pipeline({ initial }: { initial: Stage[] }) {
         {stages.map((s, i) => (
           <li key={s.key} className="flex items-center gap-2">
             <Input className="h-8" aria-label={`Stage ${i + 1} name`} value={s.name} onChange={(e) => update(i, { name: e.target.value })} />
-            <Choice label={`Stage ${i + 1} type`} className="w-24" value={s.kind} options={choices(["open", "won", "lost"])} onChange={(kind) => kind && update(i, { kind: kind as Stage["kind"] })} />
+            <Choice label={`Stage ${i + 1} type`} className="w-24 shrink-0" value={s.kind} options={choices(["open", "won", "lost"])} onChange={(kind) => kind && update(i, { kind: kind as Stage["kind"] })} />
             <Input
-              className="h-8 w-20"
+              className="h-8 w-20 shrink-0"
               type="number"
               min={0}
               max={100}

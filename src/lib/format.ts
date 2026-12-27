@@ -75,6 +75,9 @@ export function label(key: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/** "1 model", "2 models" */
+export const count = (n: number, singular: string, plural = `${singular}s`) => `${n} ${n === 1 ? singular : plural}`;
+
 export function fileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   return bytes < 1024 ** 2 ? `${(bytes / 1024).toFixed(0)} KB` : `${(bytes / 1024 ** 2).toFixed(1)} MB`;

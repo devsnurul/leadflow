@@ -5,6 +5,7 @@ import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { Confirm } from "@/components/confirm";
+import { useDiscard } from "@/components/discard";
 import { RecordForm } from "@/components/records/record-form";
 import { ActivityComposer, ActivityList } from "@/components/records/timeline";
 import { ErrorState } from "@/components/states";
@@ -78,8 +79,16 @@ function Section({ title, action, children }: { title: string; action?: ReactNod
   );
 }
 
+function LoadError({ error }: { error: Error }) {
+  return (
+    <p role="alert" className="text-destructive">
+      This could not be loaded. {error.message}
+    </p>
+  );
+}
+
 function Attachments({ entity, id }: { entity: Entity; id: string }) {
-  const { data = [] } = useQuery({ queryKey: ["attachments", entity, id], queryFn: () => api.attachments(entity, id) });
+  const { data = [], error } = useQuery({ queryKey: ["attachments", entity, id], queryFn: () => api.attachments(entity, id) });
   const add = useAction(() => api.addAttachment(entity, id), (added) => (added ? "File attached" : null));
   const save = useAction(api.saveAttachmentAs, (saved) => (saved ? "File saved" : null));
   const remove = useAction(api.deleteAttachment, "Attachment deleted");
@@ -93,7 +102,7 @@ function Attachments({ entity, id }: { entity: Entity; id: string }) {
         </Button>
       }
     >
-      {data.length === 0 && <p className="text-muted-foreground">No files attached.</p>}
+      {error ? <LoadError error={error} /> : data.length === 0 && <p className="text-muted-foreground">No files attached.</p>}
       <ul>
         {data.map((a) => (
           <li key={a.id} className="flex items-center gap-2 py-1">
@@ -124,16 +133,23 @@ function Attachments({ entity, id }: { entity: Entity; id: string }) {
 export function RecordDrawer({ entity, id, onClose }: { entity: Entity; id: string; onClose: () => void }) {
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const { data: record, error, refetch } = useQuery({ queryKey: ["record", entity, id], queryFn: () => api.get(entity, id) });
-  const { data: custom } = useQuery({ queryKey: ["custom", id], queryFn: () => api.customValues(id) });
-  const { data: timeline = [] } = useQuery({ queryKey: ["timeline", entity, id], queryFn: () => api.timeline(entity, id) });
-  const { data: lookups } = useLookups();
+  const [draft, setDraft] = useState(false);
+  const discard = useDiscard(draft, onClose);
   const { singular, form } = records[entity];
   const remove = useAction(() => api.bulk(entity, [id], { type: "delete" }), `${label(singular)} deleted`);
+  const { data: record, error, refetch } = useQuery({
+    queryKey: ["record", entity, id],
+    queryFn: () => api.get(entity, id),
+    // The refresh after a delete would report the record as missing while the drawer closes.
+    enabled: !remove.isPending && !remove.isSuccess,
+  });
+  const { data: custom } = useQuery({ queryKey: ["custom", id], queryFn: () => api.customValues(id) });
+  const { data: timeline = [], error: timelineError } = useQuery({ queryKey: ["timeline", entity, id], queryFn: () => api.timeline(entity, id) });
+  const { data: lookups } = useLookups();
   const customFields = lookups?.custom_fields.filter((f) => f.entity === entity && custom?.[f.id]) ?? [];
 
   return (
-    <Sheet open onOpenChange={(next) => !next && onClose()}>
+    <Sheet open onOpenChange={discard.onOpenChange}>
       <SheetContent className="w-[30rem] gap-0 overflow-y-auto sm:max-w-none">
         <SheetHeader className="px-5 pr-12">
           <SheetTitle className="selectable text-base break-words">{record?.name ?? label(singular)}</SheetTitle>
@@ -193,12 +209,13 @@ export function RecordDrawer({ entity, id, onClose }: { entity: Entity; id: stri
             </dl>
             <Attachments entity={entity} id={id} />
             <Section title="Activity">
-              <ActivityComposer entity={entity} id={id} />
-              <ActivityList items={timeline} />
+              <ActivityComposer entity={entity} id={id} onDirty={setDraft} />
+              {timelineError ? <LoadError error={timelineError} /> : <ActivityList items={timeline} />}
             </Section>
           </>
         )}
         {editing && record && <RecordForm entity={entity} record={record} onClose={() => setEditing(false)} />}
+        {discard.confirm}
         <Confirm
           open={deleting}
           title={`Delete this ${singular}?`}

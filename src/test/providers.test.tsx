@@ -89,7 +89,7 @@ it("fills in a model from what the provider reports", async () => {
   render(<App initialPath="/providers" />);
   await userEvent.click(await screen.findByRole("button", { name: "Add model" }));
   const dialog = await screen.findByRole("dialog");
-  await within(dialog).findByText(/1 models on offer/);
+  await within(dialog).findByText(/1 model on offer/);
   await userEvent.type(within(dialog).getByLabelText("Model ID"), "a/b");
   expect(within(dialog).getByLabelText("Input price")).toHaveValue("4");
   await userEvent.type(within(dialog).getByLabelText("Cached input price"), "0.25");
@@ -115,4 +115,23 @@ it("stops a running request and says so", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("Stopped.");
   const [sent] = calls("model_try") as { requestId: string }[];
   expect(calls("ai_cancel")).toEqual([{ requestId: sent?.requestId }]);
+});
+
+it("saves a model without asking the provider for its list again", async () => {
+  render(<App initialPath="/providers" />);
+  await userEvent.click(await screen.findByRole("button", { name: "Add model" }));
+  await userEvent.type(await screen.findByLabelText("Model ID"), "x/y");
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(calls("provider_test")).toHaveLength(1);
+});
+
+it("asks before removing a model", async () => {
+  handlers.model_delete = () => null;
+  render(<App initialPath="/providers" />);
+  await userEvent.click(await screen.findByRole("button", { name: "More actions for Model B" }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: "Remove" }));
+  expect(calls("model_delete")).toHaveLength(0);
+  await userEvent.click(await screen.findByRole("button", { name: "Remove model" }));
+  await waitFor(() => expect(calls("model_delete")).toEqual([{ id: "m1" }]));
 });

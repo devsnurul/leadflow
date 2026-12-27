@@ -21,7 +21,7 @@ export function RecordPicker({ entity, value, onChange, multiple = false, label,
   const [open, setOpen] = useState(false);
   const [term, setTerm] = useState("");
   const search = useDebounced(term);
-  const { data, isFetching } = useQuery({
+  const { data, isFetching, error } = useQuery({
     queryKey: ["records", entity, "picker", search],
     queryFn: () => api.list(entity, { search, sort: "name", limit: 20 }),
     enabled: open,
@@ -31,8 +31,8 @@ export function RecordPicker({ entity, value, onChange, multiple = false, label,
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {value.map((v) => (
-        <span key={v.id} className="inline-flex h-8 items-center gap-1 rounded-md bg-secondary pr-1 pl-2.5">
-          {v.name}
+        <span key={v.id} className="inline-flex h-9 max-w-full items-center gap-1 rounded-md bg-secondary pr-1 pl-2.5">
+          <span className="truncate">{v.name}</span>
           <Button
             type="button"
             variant="ghost"
@@ -47,7 +47,7 @@ export function RecordPicker({ entity, value, onChange, multiple = false, label,
       {(multiple || value.length === 0) && (
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
-            <Button id={id} type="button" variant="outline" size="sm" className="font-normal text-muted-foreground">
+            <Button id={id} type="button" variant="outline" className="font-normal text-muted-foreground">
               Choose {label.toLowerCase()}
               <ChevronsUpDown />
             </Button>
@@ -56,7 +56,7 @@ export function RecordPicker({ entity, value, onChange, multiple = false, label,
             <Command shouldFilter={false}>
               <CommandInput placeholder="Search" value={term} onValueChange={setTerm} />
               <CommandList>
-                <CommandEmpty>{isFetching ? "Searching" : "No matches"}</CommandEmpty>
+                <CommandEmpty>{error ? error.message : isFetching || search !== term ? "Searching" : "No matches"}</CommandEmpty>
                 {options.map((o) => (
                   <CommandItem
                     key={o.id}
@@ -67,7 +67,7 @@ export function RecordPicker({ entity, value, onChange, multiple = false, label,
                       setTerm("");
                     }}
                   >
-                    {o.name}
+                    <span className="min-w-0 break-words">{o.name}</span>
                   </CommandItem>
                 ))}
               </CommandList>

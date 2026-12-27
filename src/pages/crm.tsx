@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ActivityList } from "@/components/records/timeline";
 import { EmptyState, ErrorState, PageHeader } from "@/components/states";
+import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 
 /** Work across all records: what is due, and what happened. */
@@ -20,10 +21,12 @@ export function CrmPage() {
             <h2 className="border-b pb-2 font-semibold">{title}</h2>
             {query.error ? (
               <ErrorState error={query.error} retry={() => void query.refetch()} />
-            ) : query.data?.length === 0 ? (
+            ) : !query.data ? (
+              <Skeleton className="mt-3 h-40" />
+            ) : query.data.length === 0 ? (
               <EmptyState title={empty}>{hint}</EmptyState>
             ) : (
-              <ActivityList items={query.data ?? []} showRecord />
+              <ActivityList items={query.data} showRecord />
             )}
           </section>
         ))}

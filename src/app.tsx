@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { lazy, Suspense } from "react";
+import { type CSSProperties, lazy, Suspense } from "react";
 import { createMemoryRouter, Navigate, type RouteObject, RouterProvider } from "react-router";
 import { Toaster } from "sonner";
 import { Shell } from "@/components/layout/shell";
@@ -62,11 +62,17 @@ function Root({ router }: { router: ReturnType<typeof createMemoryRouter> }) {
   return data ? <RouterProvider router={router} /> : null;
 }
 
+const toastColors = {
+  "--normal-bg": "var(--popover)",
+  "--normal-text": "var(--popover-foreground)",
+  "--normal-border": "var(--border)",
+} as CSSProperties;
+
 export function App({ initialPath = "/" }: { initialPath?: string }) {
   return (
     <QueryClientProvider client={createQueryClient()}>
       <Root router={createMemoryRouter(routes, { initialEntries: [initialPath] })} />
-      <Toaster position="bottom-right" />
+      <Toaster position="bottom-right" style={toastColors} />
     </QueryClientProvider>
   );
 }

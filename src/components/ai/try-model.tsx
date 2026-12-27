@@ -80,7 +80,7 @@ export function TryModel({ model, onClose }: { model: Model; onClose: () => void
           )}
         </form>
         {(text || running) && (
-          <p aria-label="Answer" className="max-h-60 overflow-y-auto rounded-md border bg-muted/40 p-3 whitespace-pre-wrap">
+          <p aria-label="Answer" className="selectable max-h-60 overflow-y-auto rounded-md border bg-muted/40 p-3 whitespace-pre-wrap">
             {text || "Waiting for the first words"}
           </p>
         )}

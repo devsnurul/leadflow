@@ -12,6 +12,8 @@ import { DueDate } from "@/lib/records";
 
 const DRAG_TYPE = "application/x-leadflow-deal";
 const STEP = 50;
+/** The most one list request returns. */
+const MAX = 500;
 
 export function DealBoard({ onOpen }: { onOpen: (id: string) => void }) {
   const { data: stages = [], error, refetch } = useStages();
@@ -36,7 +38,7 @@ interface ColumnProps {
 function StageColumn({ stage, stages, onOpen, onMove }: ColumnProps) {
   const [limit, setLimit] = useState(STEP);
   const [over, setOver] = useState(false);
-  const { data, isPending } = useQuery({
+  const { data, isPending, error } = useQuery({
     queryKey: ["records", "deal", "board", stage.id, limit],
     queryFn: () => api.list("deal", { stage_id: stage.id, sort: "updated_at", desc: true, limit }),
     placeholderData: (previous) => previous,
@@ -71,6 +73,11 @@ function StageColumn({ stage, stages, onOpen, onMove }: ColumnProps) {
       </header>
       <div className="flex-1 space-y-2 overflow-y-auto px-2 pb-2">
         {isPending && <Skeleton className="h-16" />}
+        {error && (
+          <p role="alert" className="px-1 text-destructive">
+            {error.message}
+          </p>
+        )}
         {data?.items.map((deal) => (
           <ContextMenu key={deal.id}>
             <ContextMenuTrigger asChild>
@@ -103,7 +110,10 @@ function StageColumn({ stage, stages, onOpen, onMove }: ColumnProps) {
             </ContextMenuContent>
           </ContextMenu>
         ))}
-        {data && data.total > data.items.length && (
+        {data && data.total > data.items.length && limit >= MAX && (
+          <p className="p-1 text-xs text-muted-foreground">Showing the {MAX} most recently updated. Use the table to see the rest.</p>
+        )}
+        {data && data.total > data.items.length && limit < MAX && (
           <Button variant="ghost" size="sm" className="w-full" onClick={() => setLimit(limit + STEP)}>
             Show more
           </Button>

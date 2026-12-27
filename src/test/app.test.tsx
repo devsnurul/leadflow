@@ -100,6 +100,7 @@ it("asks before deleting selected records", async () => {
   expect(calls("records_bulk")).toHaveLength(0);
   await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }));
   await waitFor(() => expect(calls("records_bulk")[0]).toEqual({ entity: "contact", ids: ["c1"], change: { type: "delete" } }));
+  expect(await screen.findByText("1 contact deleted")).toBeInTheDocument();
 });
 
 it("moves a deal between stages from the board", async () => {
@@ -119,4 +120,77 @@ it("opens a search result from the command menu", async () => {
   await userEvent.type(await screen.findByPlaceholderText(/Search records/), "ann");
   await userEvent.click(await screen.findByText("Ann Lee"));
   expect(await screen.findByRole("heading", { name: "Ann Lee" })).toBeInTheDocument();
+});
+
+it("asks before a typed form is thrown away, and returns focus when it closes", async () => {
+  render(<App initialPath="/contacts" />);
+  const opener = await screen.findByRole("button", { name: "New contact" });
+  await userEvent.click(opener);
+  await userEvent.type(await screen.findByLabelText("Name"), "Ann");
+  await userEvent.keyboard("{Escape}");
+  await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
+  expect(screen.getByLabelText("Name")).toHaveValue("Ann");
+  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Discard" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  await waitFor(() => expect(opener).toHaveFocus());
+});
+
+it("asks before a typed note is thrown away", async () => {
+  render(<App initialPath="/contacts?id=c1" />);
+  await userEvent.type(await screen.findByLabelText("Details"), "Called");
+  await userEvent.keyboard("{Escape}");
+  expect(await screen.findByRole("alertdialog")).toHaveTextContent("Discard what you typed?");
+});
+
+it("ignores shortcuts that would replace an open form", async () => {
+  render(<App initialPath="/contacts?id=c1" />);
+  await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  await userEvent.type(await screen.findByLabelText("Phone"), "123");
+  await userEvent.keyboard("{Control>}nk{/Control}");
+  expect(screen.getByLabelText("Phone")).toHaveValue("123");
+  expect(screen.queryByPlaceholderText(/Search records/)).not.toBeInTheDocument();
+});
+
+it("steps back when the last page is emptied, and says what was deleted", async () => {
+  let total = 51;
+  handlers.records_list = (args) => ({ items: (args.query as { offset: number }).offset < total ? [contact] : [], total });
+  handlers.records_bulk = () => { total = 50; return 1; };
+  render(<App initialPath="/contacts" />);
+  await userEvent.click(await screen.findByRole("button", { name: "Next page" }));
+  await screen.findByText("51-51 of 51");
+  await userEvent.click(screen.getByLabelText("Select Ann Lee"));
+  await userEvent.click(screen.getByRole("button", { name: "Ann Lee" }));
+  await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }));
+  handlers.record_get = () => { throw { code: "not_found", message: "Contact not found" }; };
+  await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }));
+  expect(await screen.findByText("1-1 of 50")).toBeInTheDocument();
+  expect(calls("record_get")).toHaveLength(1);
+});
+
+it("does not present a failed load as an empty record", async () => {
+  handlers.attachments_list = () => { throw { code: "database", message: "Disk problem" }; };
+  render(<App initialPath="/contacts?id=c1" />);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Disk problem");
+  expect(screen.queryByText("No files attached.")).not.toBeInTheDocument();
+});
+
+it("asks before deleting an activity", async () => {
+  handlers.activity_timeline = () => [{
+    id: "a1", kind: "note", body: "Called", entity: "contact", record_id: "c1", record_name: "Ann Lee", due_at: null, completed_at: null,
+    created_at: contact.created_at,
+  }];
+  handlers.activity_delete = () => null;
+  render(<App initialPath="/contacts?id=c1" />);
+  await userEvent.click(await screen.findByRole("button", { name: "Delete note: Called" }));
+  expect(calls("activity_delete")).toHaveLength(0);
+  await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }));
+  await waitFor(() => expect(calls("activity_delete")).toEqual([{ id: "a1" }]));
+});
+
+it("puts focus in the first field even when the form had to load", async () => {
+  handlers.records_list = () => ({ items: [], total: 0 });
+  render(<App initialPath="/deals" />);
+  await userEvent.click(await screen.findByRole("button", { name: "New deal" }));
+  await waitFor(() => expect(screen.getByLabelText("Deal name")).toHaveFocus());
 });

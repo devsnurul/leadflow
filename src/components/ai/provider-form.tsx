@@ -2,9 +2,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import { Choice } from "@/components/choice";
+import { useDiscard } from "@/components/discard";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { providerKinds } from "@/lib/ai";
@@ -46,7 +47,8 @@ export function ProviderForm({ provider, onClose, onSaved }: Props) {
     "Provider saved",
   );
   const kind = providerKinds[watch("kind")];
-  const { errors } = formState;
+  const { errors, isDirty } = formState;
+  const discard = useDiscard(isDirty, onClose);
   const submit = handleSubmit((values) =>
     save.mutate(values, {
       onSuccess: (id) => {
@@ -57,7 +59,7 @@ export function ProviderForm({ provider, onClose, onSaved }: Props) {
   );
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={discard.onOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{provider ? `Edit ${provider.name}` : "Add provider"}</DialogTitle>
@@ -89,8 +91,8 @@ export function ProviderForm({ provider, onClose, onSaved }: Props) {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="provider-name">Name</Label>
-              <Input id="provider-name" aria-invalid={Boolean(errors.name)} {...register("name")} />
-              {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+              <Input id="provider-name" aria-invalid={Boolean(errors.name)} aria-describedby="provider-name-error" {...register("name")} />
+              {errors.name && <p id="provider-name-error" className="text-xs text-destructive">{errors.name.message}</p>}
             </div>
           </div>
           <div className="space-y-1.5">
@@ -126,8 +128,8 @@ export function ProviderForm({ provider, onClose, onSaved }: Props) {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="provider-timeout">Timeout, seconds</Label>
-              <Input id="provider-timeout" type="number" aria-invalid={Boolean(errors.timeout_secs)} {...register("timeout_secs", { valueAsNumber: true })} />
-              {errors.timeout_secs && <p className="text-xs text-destructive">{errors.timeout_secs.message}</p>}
+              <Input id="provider-timeout" type="number" aria-invalid={Boolean(errors.timeout_secs)} aria-describedby="provider-timeout-error" {...register("timeout_secs", { valueAsNumber: true })} />
+              {errors.timeout_secs && <p id="provider-timeout-error" className="text-xs text-destructive">{errors.timeout_secs.message}</p>}
             </div>
           </div>
           <Controller
@@ -140,14 +142,17 @@ export function ProviderForm({ provider, onClose, onSaved }: Props) {
             )}
           />
           <DialogFooter>
-            <Button type="button" variant="outline" size="sm" onClick={onClose}>
-              Cancel
-            </Button>
+            <DialogClose asChild>
+              <Button type="button" variant="outline" size="sm">
+                Cancel
+              </Button>
+            </DialogClose>
             <Button type="submit" size="sm" disabled={save.isPending}>
               {save.isPending ? "Saving" : "Save"}
             </Button>
           </DialogFooter>
         </form>
+        {discard.confirm}
       </DialogContent>
     </Dialog>
   );

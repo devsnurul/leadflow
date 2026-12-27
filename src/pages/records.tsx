@@ -15,8 +15,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { type AnyRecord, api, type BulkChange, type CsvPreview, type Entity } from "@/lib/api";
-import { label } from "@/lib/format";
-import { useAction, useDebounced, useShortcut, useStages } from "@/lib/hooks";
+import { count, label } from "@/lib/format";
+import { isDialogOpen, useAction, useDebounced, useShortcut, useStages } from "@/lib/hooks";
 import { usePrefs } from "@/lib/prefs";
 import { records } from "@/lib/records";
 
@@ -30,7 +30,7 @@ export function RecordsPage({ entity }: { entity: Entity }) {
   const creating = params.has("new");
   const open = useCallback((id: string) => setParams({ id }), [setParams]);
   const close = useCallback(() => setParams({}), [setParams]);
-  useShortcut("n", useCallback(() => setParams({ new: "1" }), [setParams]));
+  useShortcut("n", useCallback(() => void (isDialogOpen() || setParams({ new: "1" })), [setParams]));
 
   const [preview, setPreview] = useState<CsvPreview | null>(null);
   const pick = useAction(() => api.pickCsv(entity));
@@ -86,27 +86,30 @@ function RecordList({ entity, onOpen }: { entity: Entity; onOpen: (id: string) =
 
   const search = useDebounced(filter.search ?? "");
   const query = { ...filter, search, sort: sort.key, desc: sort.desc };
-  const { data, error, isPending, refetch } = useQuery({
+  const { data, error, isPending, isPlaceholderData, refetch } = useQuery({
     queryKey: ["records", entity, query, page],
     queryFn: () => api.list(entity, { ...query, limit: PAGE_SIZE, offset: page * PAGE_SIZE }),
     placeholderData: (previous) => previous,
   });
   const exportCsv = useAction(
     (ids: string[]) => api.exportCsv(entity, { ...query, ids }),
-    (count) => (count === null ? null : `${count} ${config.plural} exported`),
+    (exported) => (exported === null ? null : `${count(exported, config.singular, config.plural)} exported`),
   );
   const bulk = useAction(
     ({ ids, change }: { ids: string[]; change: BulkChange }) => api.bulk(entity, ids, change),
-    (count) => `${count} ${count === 1 ? config.singular : config.plural} ${deleting ? "deleted" : "updated"}`,
+    (changed, { change }) => `${count(changed, config.singular, config.plural)} ${change.type === "delete" ? "deleted" : "updated"}`,
   );
 
   const reset = () => {
     setPage(0);
     setSelected(new Set());
   };
-  const ids = [...selected];
   const items = data?.items ?? [];
   const total = data?.total ?? 0;
+  // Only rows on screen: a selected record can be deleted or edited out of the list from its drawer.
+  const ids = items.filter((r) => selected.has(r.id)).map((r) => r.id);
+  // Deleting or changing the last records of the last page leaves that page empty.
+  if (data && !isPlaceholderData && page > 0 && items.length === 0) setPage(Math.max(0, Math.ceil(total / PAGE_SIZE) - 1));
 
   return (
     <>
@@ -120,10 +123,10 @@ function RecordList({ entity, onOpen }: { entity: Entity; onOpen: (id: string) =
         hidden={hidden}
         onHiddenChange={(columns) => setHidden(entity, columns)}
       />
-      {selected.size > 0 && (
+      {ids.length > 0 && (
         <BulkBar
           entity={entity}
-          count={selected.size}
+          count={ids.length}
           onChange={(change) => bulk.mutate({ ids, change }, { onSuccess: () => setSelected(new Set()) })}
           onExport={() => exportCsv.mutate(ids)}
           onDelete={() => setDeleting(ids)}
@@ -134,7 +137,7 @@ function RecordList({ entity, onOpen }: { entity: Entity; onOpen: (id: string) =
         {error ? (
           <ErrorState error={error} retry={() => void refetch()} />
         ) : isPending ? (
-          <div className="space-y-2 p-5" aria-label="Loading">
+          <div role="status" className="space-y-2 p-5" aria-label="Loading">
             {Array.from({ length: 8 }, (_, i) => (
               <Skeleton key={i} className="h-8" />
             ))}
@@ -168,7 +171,7 @@ function RecordList({ entity, onOpen }: { entity: Entity; onOpen: (id: string) =
           <span className="tabular-nums">
             {page * PAGE_SIZE + 1}-{page * PAGE_SIZE + items.length} of {total}
           </span>
-          <Button size="sm" variant="ghost" className="ml-2" onClick={() => exportCsv.mutate([])}>
+          <Button size="sm" variant="ghost" className="ml-2" disabled={exportCsv.isPending} onClick={() => exportCsv.mutate([])}>
             <Download /> Export all
           </Button>
           <Button size="icon-sm" variant="ghost" className="ml-auto" aria-label="Previous page" disabled={page === 0} onClick={() => (setPage(page - 1), setSelected(new Set()))}>

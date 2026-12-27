@@ -1,12 +1,13 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Choice } from "@/components/choice";
+import { useDiscard } from "@/components/discard";
 import { RecordPicker } from "@/components/records/record-picker";
 import { ErrorState } from "@/components/states";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -27,6 +28,8 @@ interface Props {
 
 export function RecordForm(props: Props) {
   const { entity, record, onClose } = props;
+  const [dirty, setDirty] = useState(false);
+  const discard = useDiscard(dirty, onClose);
   const settings = useSettings();
   const stages = useStages();
   const lookups = useLookups();
@@ -39,7 +42,7 @@ export function RecordForm(props: Props) {
   const ready = settings.data && stages.data && lookups.data && (record === null || custom.data);
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={discard.onOpenChange}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{record ? `Edit ${record.name}` : `New ${records[entity].singular}`}</DialogTitle>
@@ -48,29 +51,38 @@ export function RecordForm(props: Props) {
         {failed?.error ? (
           <ErrorState error={failed.error} retry={() => void failed.refetch()} />
         ) : ready ? (
-          <Fields {...props} settings={settings.data} stages={stages.data} lookups={lookups.data} custom={custom.data ?? {}} />
+          <Fields {...props} onDirty={setDirty} settings={settings.data} stages={stages.data} lookups={lookups.data} custom={custom.data ?? {}} />
         ) : (
           <Skeleton className="h-64" />
         )}
+        {discard.confirm}
       </DialogContent>
     </Dialog>
   );
 }
 
 interface FieldsProps extends Props {
+  onDirty: (dirty: boolean) => void;
   settings: Settings;
   stages: Stage[];
   lookups: Lookups;
   custom: Record<string, string>;
 }
 
-function Fields({ entity, record, onClose, onSaved, settings, stages, lookups, custom }: FieldsProps) {
+function Fields({ entity, record, onClose, onSaved, onDirty, settings, stages, lookups, custom }: FieldsProps) {
   const formId = useId();
   const customFields = lookups.custom_fields.filter((f) => f.entity === entity);
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema(entity)),
     defaultValues: toFormValues(entity, record, { settings, stages, custom, customFields }),
   });
+  const { isDirty } = form.formState;
+  useEffect(() => onDirty(isDirty), [isDirty, onDirty]);
+  const { setFocus } = form;
+  // If the fields appear after a wait, the dialog has already put focus on its close button.
+  useEffect(() => {
+    if (document.activeElement?.closest("[data-slot=dialog-content]")) setFocus("fields.name");
+  }, [setFocus]);
   const save = useAction(
     (values: FormValues) => api.save(entity, record?.id ?? null, toInput(entity, record, values)),
     `${label(records[entity].singular)} saved`,
@@ -188,9 +200,11 @@ function Fields({ entity, record, onClose, onSaved, settings, stages, lookups, c
         ))}
       </datalist>
       <DialogFooter className="col-span-2 mt-2">
-        <Button type="button" variant="outline" size="sm" onClick={onClose}>
-          Cancel
-        </Button>
+        <DialogClose asChild>
+          <Button type="button" variant="outline" size="sm">
+            Cancel
+          </Button>
+        </DialogClose>
         <Button type="submit" size="sm" disabled={save.isPending}>
           {save.isPending ? "Saving" : "Save"}
         </Button>

@@ -14,7 +14,7 @@ export function CommandMenu({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const [term, setTerm] = useState("");
   const search = useDebounced(term.trim());
-  const { data: hits = [], isFetching } = useQuery({
+  const { data: hits = [], isFetching, error } = useQuery({
     queryKey: ["search", search],
     queryFn: () => api.search(search),
     enabled: search !== "",
@@ -35,7 +35,7 @@ export function CommandMenu({ onClose }: { onClose: () => void }) {
         <Command shouldFilter={false}>
           <CommandInput placeholder="Search records or type a command" value={term} onValueChange={setTerm} />
           <CommandList>
-            <CommandEmpty>{isFetching ? "Searching" : "Nothing found"}</CommandEmpty>
+            <CommandEmpty>{error ? error.message : isFetching || search !== term.trim() ? "Searching" : "Nothing found"}</CommandEmpty>
             {search !== "" && hits.length > 0 && (
               <CommandGroup heading="Records">
                 {hits.map((h) => (

@@ -9,6 +9,7 @@ interface Props {
   /** Label of the empty choice. Without it a value is mandatory. */
   none?: string;
   label: string;
+  /** Set when a visible label points here, as in a form. The control is then as tall as the inputs beside it. */
   id?: string;
   className?: string;
 }
@@ -16,7 +17,7 @@ interface Props {
 export function Choice({ value, onChange, options, none, label, id, className }: Props) {
   return (
     <Select value={value || (none ? NONE : "")} onValueChange={(v) => onChange(v === NONE ? null : v)}>
-      <SelectTrigger id={id} aria-label={label} size="sm" className={className}>
+      <SelectTrigger id={id} aria-label={label} size={id ? "default" : "sm"} className={className}>
         <SelectValue placeholder={label} />
       </SelectTrigger>
       <SelectContent>

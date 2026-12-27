@@ -2,12 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import { Outlet } from "react-router";
 import { CommandMenu } from "@/components/layout/command-menu";
 import { Sidebar } from "@/components/layout/sidebar";
-import { useSettings, useShortcut } from "@/lib/hooks";
+import { isDialogOpen, useSettings, useShortcut } from "@/lib/hooks";
 
 export function Shell() {
   const [searching, setSearching] = useState(false);
   const { data: settings } = useSettings();
-  useShortcut("k", useCallback(() => setSearching((s) => !s), []));
+  useShortcut("k", useCallback(() => setSearching((s) => !s && !isDialogOpen()), []));
 
   const theme = settings?.theme ?? "light";
   useEffect(() => {

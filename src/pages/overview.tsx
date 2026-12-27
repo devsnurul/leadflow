@@ -12,7 +12,7 @@ import { DueDate } from "@/lib/records";
 
 function Stat({ label, value, note, to }: { label: string; value: ReactNode; note?: string; to: string }) {
   return (
-    <Link to={to} className="block min-w-0 px-5 py-4 outline-none hover:bg-muted focus-visible:bg-muted">
+    <Link to={to} className="block min-w-0 px-5 py-4 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
       <p className="text-muted-foreground">{label}</p>
       <p className="mt-0.5 truncate text-xl font-semibold tracking-tight tabular-nums">{value}</p>
       <p className="h-4 truncate text-xs text-muted-foreground">{note}</p>
@@ -22,7 +22,7 @@ function Stat({ label, value, note, to }: { label: string; value: ReactNode; not
 
 function Panel({ title, empty, children }: { title: string; empty: string | false; children: ReactNode }) {
   return (
-    <section>
+    <section className="min-w-0">
       <h2 className="border-b pb-2 font-semibold">{title}</h2>
       {empty ? <p className="py-3 text-muted-foreground">{empty}</p> : children}
     </section>
@@ -83,7 +83,7 @@ function Content({ data: { counts, pipeline, follow_ups, tasks, recent } }: { da
         />
       </div>
       <div className="grid gap-x-10 gap-y-6 p-5 lg:grid-cols-2">
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <Panel title="Follow-ups" empty={follow_ups.length === 0 && "No follow-ups scheduled."}>
             <ul className="divide-y">
               {follow_ups.map((f) => (

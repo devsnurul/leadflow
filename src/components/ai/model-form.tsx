@@ -3,13 +3,15 @@ import { useQuery } from "@tanstack/react-query";
 import { useId } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Choice } from "@/components/choice";
+import { useDiscard } from "@/components/discard";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { blankModel, type ModelForm as Values, modelForm, modelInput, modelSchema } from "@/lib/ai";
 import { api, type Model, type Provider } from "@/lib/api";
+import { count } from "@/lib/format";
 import { useAction } from "@/lib/hooks";
 
 const capabilities = [
@@ -42,20 +44,23 @@ export function ModelForm({ provider, model, models, onClose }: Props) {
     queryFn: () => api.testProvider(provider.id),
     enabled: model === null,
     staleTime: Number.POSITIVE_INFINITY,
+    // Asked again each time the form opens, because the key or address may have changed since.
+    gcTime: 0,
   });
   const { register, control, handleSubmit, reset, formState } = useForm<Values>({
     resolver: zodResolver(modelSchema),
     defaultValues: modelForm(model ?? blankModel),
   });
   const save = useAction((values: Values) => api.saveModel(model?.id ?? null, modelInput(provider.id, values)), "Model saved");
-  const { errors } = formState;
+  const { errors, isDirty } = formState;
+  const discard = useDiscard(isDirty, onClose);
   const field = register("model");
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={discard.onOpenChange}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>{model ? `Edit ${model.name}` : `Add a ${provider.name} model`}</DialogTitle>
+          <DialogTitle>{model ? `Edit ${model.name}` : `Add a model from ${provider.name}`}</DialogTitle>
           <DialogDescription>Check these against the provider's documentation. Not every provider reports them.</DialogDescription>
         </DialogHeader>
         <form noValidate className="space-y-4" onSubmit={handleSubmit((values) => save.mutate(values, { onSuccess: onClose }))}>
@@ -67,6 +72,7 @@ export function ModelForm({ provider, model, models, onClose }: Props) {
                 list={`${id}-offered`}
                 spellCheck={false}
                 aria-invalid={Boolean(errors.model)}
+                aria-describedby={`${id}-model-error`}
                 {...field}
                 onChange={(e) => {
                   void field.onChange(e);
@@ -81,7 +87,7 @@ export function ModelForm({ provider, model, models, onClose }: Props) {
                   </option>
                 ))}
               </datalist>
-              {errors.model && <p className="text-xs text-destructive">{errors.model.message}</p>}
+              {errors.model && <p id={`${id}-model-error`} className="text-xs text-destructive">{errors.model.message}</p>}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor={`${id}-name`}>Name</Label>
@@ -94,7 +100,7 @@ export function ModelForm({ provider, model, models, onClose }: Props) {
                 ? "Loading the models on offer"
                 : offered.error
                   ? `The model list could not be loaded: ${offered.error.message} You can still type an ID.`
-                  : `${offered.data?.length ?? 0} models on offer. Type to search, or enter any ID.`}
+                  : `${count(offered.data?.length ?? 0, "model")} on offer. Type to search, or enter any ID.`}
             </p>
           )}
           <fieldset className="grid grid-cols-2 gap-3">
@@ -121,8 +127,8 @@ export function ModelForm({ provider, model, models, onClose }: Props) {
             {numbers.map(([key, title]) => (
               <div key={key} className="space-y-1.5">
                 <Label htmlFor={`${id}-${key}`}>{title}</Label>
-                <Input id={`${id}-${key}`} inputMode="decimal" placeholder="Unknown" aria-invalid={Boolean(errors[key])} {...register(key)} />
-                {errors[key] && <p className="text-xs text-destructive">{errors[key].message}</p>}
+                <Input id={`${id}-${key}`} inputMode="decimal" placeholder="Unknown" aria-invalid={Boolean(errors[key])} aria-describedby={`${id}-${key}-error`} {...register(key)} />
+                {errors[key] && <p id={`${id}-${key}-error`} className="text-xs text-destructive">{errors[key].message}</p>}
               </div>
             ))}
           </fieldset>
@@ -146,14 +152,17 @@ export function ModelForm({ provider, model, models, onClose }: Props) {
             <p className="text-xs text-muted-foreground">Your prompts then go to that provider. You are told each time it happens.</p>
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" size="sm" onClick={onClose}>
-              Cancel
-            </Button>
+            <DialogClose asChild>
+              <Button type="button" variant="outline" size="sm">
+                Cancel
+              </Button>
+            </DialogClose>
             <Button type="submit" size="sm" disabled={save.isPending}>
               {save.isPending ? "Saving" : "Save"}
             </Button>
           </DialogFooter>
         </form>
+        {discard.confirm}
       </DialogContent>
     </Dialog>
   );

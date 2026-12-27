@@ -1,7 +1,8 @@
 import { Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Choice } from "@/components/choice";
+import { Confirm } from "@/components/confirm";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -14,11 +15,13 @@ import { DueDate } from "@/lib/records";
 
 const kinds: ActivityKind[] = ["note", "call", "email", "meeting", "task"];
 
-export function ActivityComposer({ entity, id }: { entity: Entity; id: string }) {
+export function ActivityComposer({ entity, id, onDirty }: { entity: Entity; id: string; onDirty: (dirty: boolean) => void }) {
   const [kind, setKind] = useState<ActivityKind>("note");
   const [body, setBody] = useState("");
   const [due, setDue] = useState("");
   const add = useAction(api.addActivity);
+  const dirty = body.trim() !== "";
+  useEffect(() => onDirty(dirty), [dirty, onDirty]);
   return (
     <form
       className="space-y-2"
@@ -47,7 +50,7 @@ export function ActivityComposer({ entity, id }: { entity: Entity; id: string })
         {kind === "task" && (
           <Input type="date" aria-label="Due date" className="h-8 w-36" value={due} onChange={(e) => setDue(e.target.value)} />
         )}
-        <Button type="submit" size="sm" className="ml-auto" disabled={!body.trim() || add.isPending}>
+        <Button type="submit" size="sm" className="ml-auto" disabled={!dirty || add.isPending}>
           Add {kind}
         </Button>
       </div>
@@ -58,51 +61,63 @@ export function ActivityComposer({ entity, id }: { entity: Entity; id: string })
 export function ActivityList({ items, showRecord = false }: { items: Activity[]; showRecord?: boolean }) {
   const done = useAction(({ id, value }: { id: string; value: boolean }) => api.setTaskDone(id, value));
   const remove = useAction(api.deleteActivity, "Activity deleted");
+  const [deleting, setDeleting] = useState<Activity | null>(null);
   return (
-    <ul className="divide-y">
-      {items.map((a) => (
-        <li key={a.id} className="group flex items-start gap-2.5 py-2.5">
-          {a.kind === "task" && (
-            <Checkbox
-              className="mt-0.5"
-              aria-label={`Done: ${a.body}`}
-              checked={a.completed_at !== null}
-              onCheckedChange={(value) => done.mutate({ id: a.id, value: value === true })}
-            />
-          )}
-          <div className="min-w-0 flex-1">
-            <p className={`selectable break-words whitespace-pre-wrap ${a.completed_at ? "text-muted-foreground line-through" : ""}`}>
-              {a.body}
-            </p>
-            <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-              <span>{a.kind === "system" ? "Update" : label(a.kind)}</span>
-              {showRecord && (
-                <Link className="text-foreground hover:underline" to={recordPath(a.entity, a.record_id)}>
-                  {a.record_name}
-                </Link>
-              )}
-              {a.kind === "task" && a.due_at && !a.completed_at ? (
-                <span>
-                  Due <DueDate value={a.due_at} />
-                </span>
-              ) : (
-                <time dateTime={a.created_at}>{dateTime(a.created_at)}</time>
-              )}
-            </p>
-          </div>
-          {a.kind !== "system" && (
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              aria-label="Delete activity"
-              className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-              onClick={() => remove.mutate(a.id)}
-            >
-              <Trash2 />
-            </Button>
-          )}
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="divide-y">
+        {items.map((a) => (
+          <li key={a.id} className="group flex items-start gap-2.5 py-2.5">
+            {a.kind === "task" && (
+              <Checkbox
+                className="mt-0.5"
+                aria-label={`Done: ${a.body}`}
+                checked={a.completed_at !== null}
+                onCheckedChange={(value) => done.mutate({ id: a.id, value: value === true })}
+              />
+            )}
+            <div className="min-w-0 flex-1">
+              <p className={`selectable break-words whitespace-pre-wrap ${a.completed_at ? "text-muted-foreground line-through" : ""}`}>
+                {a.body}
+              </p>
+              <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+                <span>{a.kind === "system" ? "Update" : label(a.kind)}</span>
+                {showRecord && (
+                  <Link className="text-foreground hover:underline" to={recordPath(a.entity, a.record_id)}>
+                    {a.record_name}
+                  </Link>
+                )}
+                {a.kind === "task" && a.due_at && !a.completed_at ? (
+                  <span>
+                    Due <DueDate value={a.due_at} />
+                  </span>
+                ) : (
+                  <time dateTime={a.created_at}>{dateTime(a.created_at)}</time>
+                )}
+              </p>
+            </div>
+            {a.kind !== "system" && (
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label={`Delete ${label(a.kind).toLowerCase()}: ${a.body.slice(0, 60)}`}
+                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                onClick={() => setDeleting(a)}
+              >
+                <Trash2 />
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <Confirm
+        open={deleting !== null}
+        title={`Delete this ${deleting?.kind}?`}
+        action="Delete"
+        onClose={() => setDeleting(null)}
+        onConfirm={() => deleting && remove.mutate(deleting.id)}
+      >
+        It is permanently removed from {deleting?.record_name}.
+      </Confirm>
+    </>
   );
 }
