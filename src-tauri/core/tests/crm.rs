@@ -87,6 +87,27 @@ async fn upgrading_backs_up_the_old_database_first() {
 }
 
 #[tokio::test]
+async fn an_unfinished_backup_is_replaced_before_upgrading() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("test.db");
+    let old = SqlitePool::connect(&format!("sqlite://{}?mode=rwc", path.display())).await.unwrap();
+    let mut v1 = sqlx::migrate::Migrator::new(Path::new("migrations")).await.unwrap();
+    v1.migrations.to_mut().retain(|m| m.version == 1);
+    v1.run(&old).await.unwrap();
+    sqlx::query("UPDATE settings SET workspace_name = 'Kept'").execute(&old).await.unwrap();
+    old.close().await;
+    // The app was killed while an earlier attempt was still writing.
+    let backup = dir.path().join("backups/before-upgrade-from-v1.db");
+    std::fs::create_dir(dir.path().join("backups")).unwrap();
+    std::fs::write(&backup, "SQLite format 3").unwrap();
+    std::fs::write(backup.with_extension("tmp"), "SQLite format 3").unwrap();
+
+    db::open(&path).await.unwrap().close().await;
+    let copy = SqlitePool::connect(&format!("sqlite://{}", backup.display())).await.unwrap();
+    assert_eq!(settings::get(&copy).await.unwrap().workspace_name, "Kept");
+}
+
+#[tokio::test]
 async fn settings_are_validated_and_saved() {
     let (_dir, pool) = setup().await;
     let mut s = settings::get(&pool).await.unwrap();
@@ -321,6 +342,17 @@ async fn attachments_are_copied_and_removed_with_their_record() {
     let (_, files) = crm::bulk(&pool, &USER, Entity::Company, &[acme], &BulkChange::Delete).await.unwrap();
     activities::remove_files(&store, &files).await;
     assert_eq!(std::fs::read_dir(&store).unwrap().count(), 0);
+}
+
+#[tokio::test]
+async fn csv_import_keeps_people_who_share_a_name() {
+    let (dir, pool) = setup().await;
+    let file = dir.path().join("in.csv");
+    let rows = "name,email\nJohn Smith,john@a.com\nJohn Smith,john@b.com\nJohn Smith,\nJohn Smith,JOHN@a.com\n";
+    std::fs::write(&file, rows).unwrap();
+    let mapping = [Some("name".into()), Some("email".into())];
+    let report = csv_io::import(&pool, &USER, Entity::Contact, &file, &mapping, false).await.unwrap();
+    assert_eq!((report.created, report.duplicates, report.failed), (2, 2, 0), "{:?}", report.errors);
 }
 
 #[tokio::test]

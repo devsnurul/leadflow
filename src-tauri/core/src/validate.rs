@@ -90,14 +90,30 @@ pub fn one_of(label: &str, value: &str, allowed: &[&str]) -> Result<()> {
 pub fn date(label: &str, value: Option<&str>) -> Result<Option<String>> {
     let Some(v) = text(label, value)? else { return Ok(None) };
     let b = v.as_bytes();
-    let number = |range: std::ops::Range<usize>| v.get(range).and_then(|s| s.parse::<u32>().ok());
+    let number = |range: std::ops::Range<usize>| {
+        v.get(range).filter(|s| s.bytes().all(|b| b.is_ascii_digit())).and_then(|s| s.parse::<u32>().ok())
+    };
+    let days = match (number(0..4), number(5..7)) {
+        (Some(y), Some(2)) if y % 4 == 0 && (y % 100 != 0 || y % 400 == 0) => 29,
+        (Some(_), Some(2)) => 28,
+        (Some(_), Some(4 | 6 | 9 | 11)) => 30,
+        (Some(_), Some(1..=12)) => 31,
+        _ => 0,
+    };
+    let time = |t: &[u8]| {
+        t.len() >= 10
+            && (t[0], t[3], t[6]) == (b'T', b':', b':')
+            && number(11..13).is_some_and(|h| h < 24)
+            && number(14..16).is_some_and(|m| m < 60)
+            && number(17..19).is_some_and(|s| s < 60)
+            && (t.len() == 10 || (t[9] == b'.' && t[10..t.len() - 1].iter().all(u8::is_ascii_digit)))
+            && v.ends_with('Z')
+    };
     let valid = b.len() >= 10
         && b[4] == b'-'
         && b[7] == b'-'
-        && b[..4].iter().all(u8::is_ascii_digit)
-        && number(5..7).is_some_and(|m| (1..=12).contains(&m))
-        && number(8..10).is_some_and(|d| (1..=31).contains(&d))
-        && (b.len() == 10 || (b[10] == b'T' && v.ends_with('Z')));
+        && number(8..10).is_some_and(|d| (1..=days).contains(&d))
+        && (b.len() == 10 || time(&b[10..]));
     if valid { Ok(Some(v)) } else { Err(Error::invalid(format!("{label} is not a valid date."))) }
 }
 
@@ -127,7 +143,19 @@ mod tests {
     fn dates() {
         assert!(date("Date", Some("2026-02-03")).is_ok());
         assert!(date("Date", Some("2026-02-03T10:00:00.000Z")).is_ok());
-        for bad in ["03/02/2026", "2026-13-01", "2026-02-03T10:00:00+02:00", "2026-1-1", "éééééé"] {
+        assert!(date("Date", Some("2028-02-29")).is_ok());
+        for bad in [
+            "03/02/2026",
+            "2026-13-01",
+            "2026-02-29",
+            "2026-04-31",
+            "2026-+1-01",
+            "2026-02-03T10:00:00+02:00",
+            "2026-02-03TnoonZ",
+            "2026-02-03T25:00:00Z",
+            "2026-1-1",
+            "éééééé",
+        ] {
             assert!(date("Date", Some(bad)).is_err(), "{bad}");
         }
     }

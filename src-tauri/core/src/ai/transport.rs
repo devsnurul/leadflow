@@ -4,13 +4,14 @@
 use std::{sync::LazyLock, time::Duration};
 
 use futures_util::{Stream, StreamExt};
-use reqwest::{Client, RequestBuilder, Response, StatusCode, header, redirect};
+use reqwest::{Client, ClientBuilder, RequestBuilder, Response, StatusCode, header, redirect};
 use serde_json::Value;
 use tokio::time::timeout;
+use url::Url;
 
 use super::{
     AiError, ChatRequest, ChatResponse, ProviderKind, RemoteModel, StopReason, ToolCall, anthropic, chat_completions,
-    gemini, openai, secrets::Secret,
+    gemini, openai, providers::is_loopback, secrets::Secret,
 };
 
 /// Everything needed to send a request to one model.
@@ -61,15 +62,24 @@ pub(super) fn adapter(kind: ProviderKind) -> &'static dyn Adapter {
     }
 }
 
-static CLIENT: LazyLock<Client> = LazyLock::new(|| {
-    Client::builder()
+static CLIENT: LazyLock<Client> = LazyLock::new(|| client(Client::builder()));
+/// A proxy would carry an unencrypted key off this computer.
+static LOCAL_CLIENT: LazyLock<Client> = LazyLock::new(|| client(Client::builder().no_proxy()));
+
+fn client(builder: ClientBuilder) -> Client {
+    builder
         .user_agent(concat!("LeadFlowAI/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(Duration::from_secs(10))
         // A redirect could carry the key to another host.
         .redirect(redirect::Policy::none())
         .build()
         .expect("the TLS library could not be initialised")
-});
+}
+
+fn client_for(target: &Target) -> &'static Client {
+    let local = Url::parse(&target.base_url).is_ok_and(|url| is_loopback(&url));
+    if local { &LOCAL_CLIENT } else { &CLIENT }
+}
 
 fn authorized(target: &Target, request: RequestBuilder) -> RequestBuilder {
     let adapter = adapter(target.kind);
@@ -99,7 +109,9 @@ async fn send(target: &Target, request: RequestBuilder) -> Result<Response, AiEr
         .and_then(|v| v.to_str().ok()?.trim().parse::<f64>().ok())
         .filter(|s| (0.0..86_400.0).contains(s))
         .map(Duration::from_secs_f64);
-    let body = timeout(Duration::from_secs(10), read_limited(response, 64 * 1024)).await.unwrap_or(Ok(Vec::new()))?;
+    // The status says enough when the body is slow, broken or too long.
+    let body = timeout(Duration::from_secs(10), read_limited(response, 64 * 1024)).await;
+    let body = body.unwrap_or(Ok(Vec::new())).unwrap_or_default();
     Err(status_error(status, retry_after, &body, target.key.as_ref()))
 }
 
@@ -116,7 +128,7 @@ async fn read_limited(response: Response, limit: usize) -> Result<Vec<u8>, AiErr
 }
 
 pub(super) async fn get_json(target: &Target, path: &str) -> Result<Value, AiError> {
-    let response = send(target, CLIENT.get(format!("{}{path}", target.base_url))).await?;
+    let response = send(target, client_for(target).get(format!("{}{path}", target.base_url))).await?;
     let body =
         timeout(target.timeout, read_limited(response, 20 * 1024 * 1024)).await.map_err(|_| AiError::Timeout)??;
     serde_json::from_slice(&body).map_err(|_| AiError::BadResponse("it was not JSON. Check the address".into()))
@@ -190,7 +202,7 @@ pub(super) async fn chat(
 ) -> Result<ChatResponse, AiError> {
     let adapter = adapter(target.kind);
     let url = format!("{}{}", target.base_url, adapter.path(target));
-    let response = send(target, CLIENT.post(url).json(&adapter.body(target, request))).await?;
+    let response = send(target, client_for(target).post(url).json(&adapter.body(target, request))).await?;
     let is_stream = response
         .headers()
         .get(header::CONTENT_TYPE)
@@ -210,8 +222,8 @@ pub(super) async fn chat(
         return parser.finish();
     }
 
-    let mut events = std::pin::pin!(sse(response.bytes_stream()));
-    while let Some(event) = timeout(target.timeout, events.next()).await.map_err(|_| AiError::Timeout)? {
+    let mut events = std::pin::pin!(sse(response.bytes_stream(), target.timeout));
+    while let Some(event) = events.next().await {
         if let Some(text) = parser.event(&event?)?.filter(|t| !t.is_empty()) {
             on_text(text);
         }
@@ -220,12 +232,16 @@ pub(super) async fn chat(
 }
 
 /// Decodes server-sent events that carry JSON. Works on bytes, because a
-/// network chunk can end in the middle of a line or of a character.
-fn sse(bytes: impl Stream<Item = reqwest::Result<impl AsRef<[u8]>>>) -> impl Stream<Item = Result<Value, AiError>> {
+/// network chunk can end in the middle of a line or of a character. Fails after
+/// `silence` without any bytes; comments count, because servers send them while a model thinks.
+fn sse(
+    bytes: impl Stream<Item = reqwest::Result<impl AsRef<[u8]>>>,
+    silence: Duration,
+) -> impl Stream<Item = Result<Value, AiError>> {
     const MAX_EVENT: usize = 16 * 1024 * 1024;
     futures_util::stream::try_unfold(
         (Box::pin(bytes), Vec::<u8>::new(), Vec::<u8>::new(), false),
-        |(mut bytes, mut buffer, mut data, mut ended)| async move {
+        move |(mut bytes, mut buffer, mut data, mut ended)| async move {
             loop {
                 while let Some(end) = buffer.iter().position(|b| *b == b'\n') {
                     let line: Vec<u8> = buffer.drain(..=end).collect();
@@ -246,7 +262,7 @@ fn sse(bytes: impl Stream<Item = reqwest::Result<impl AsRef<[u8]>>>) -> impl Str
                 if ended {
                     return Ok(None);
                 }
-                match bytes.next().await {
+                match timeout(silence, bytes.next()).await.map_err(|_| AiError::Timeout)? {
                     Some(chunk) => buffer.extend_from_slice(chunk.map_err(network)?.as_ref()),
                     None => {
                         // Some servers omit the final blank line.
@@ -278,7 +294,8 @@ pub(super) fn arguments(raw: &str) -> Value {
 }
 
 pub(super) fn tokens(value: &Value, pointer: &str) -> i64 {
-    value.pointer(pointer).and_then(Value::as_i64).unwrap_or(0).max(0)
+    // Capped, so a server's nonsense cannot overflow the totals.
+    value.pointer(pointer).and_then(Value::as_i64).unwrap_or(0).clamp(0, 1_000_000_000)
 }
 
 /// The system prompt, plus the schema for models that cannot enforce one.
@@ -304,7 +321,7 @@ mod tests {
 
     async fn decode(chunks: &[&[u8]]) -> Vec<Result<Value, AiError>> {
         let chunks: Vec<reqwest::Result<Vec<u8>>> = chunks.iter().map(|c| Ok(c.to_vec())).collect();
-        sse(futures_util::stream::iter(chunks)).collect().await
+        sse(futures_util::stream::iter(chunks), Duration::from_secs(5)).collect().await
     }
 
     #[tokio::test]
@@ -322,6 +339,20 @@ mod tests {
     async fn done_ends_the_stream_and_bad_json_is_an_error() {
         assert_eq!(decode(&[b"data: [DONE]\n\ndata: {}\n\n"]).await.len(), 0);
         assert!(decode(&[b"data: {oops\n\n"]).await[0].is_err());
+    }
+
+    #[tokio::test]
+    async fn comments_keep_a_slow_stream_alive() {
+        let slow = |last: &'static str| {
+            futures_util::stream::iter(0..8).then(move |i| async move {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                reqwest::Result::Ok(if i < 7 { ": working\n\n" } else { last })
+            })
+        };
+        let events: Vec<_> = sse(slow("data: 1\n\n"), Duration::from_millis(500)).collect().await;
+        assert_eq!(events, [Ok(serde_json::json!(1))]);
+        let events: Vec<_> = sse(slow("data: 1\n\n"), Duration::from_millis(20)).collect().await;
+        assert_eq!(events, [Err(AiError::Timeout)]);
     }
 
     #[test]

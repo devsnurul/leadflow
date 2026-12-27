@@ -9,7 +9,7 @@ SQLite in WAL mode with foreign keys on. The file is `leadflow.db` in the app's 
 - Ids are UUIDv7 text. Times are UTC, `YYYY-MM-DDTHH:MM:SS.sssZ`. Calendar dates are `YYYY-MM-DD`.
 - Money is `value_minor` (integer) plus `currency`.
 - Writes use `db::write_tx`, which takes the write lock at the start.
-- A change and its audit record commit together.
+- A change and its audit record commit together. Completing a task and saving or deleting a segment are not audited.
 
 ## Tables
 

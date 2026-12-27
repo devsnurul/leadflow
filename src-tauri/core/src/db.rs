@@ -37,9 +37,13 @@ pub async fn open(path: &Path) -> Result<SqlitePool> {
         let dir = path.with_file_name("backups");
         std::fs::create_dir_all(&dir)?;
         let target = dir.join(format!("before-upgrade-from-v{current}.db"));
-        if !target.exists() {
-            backup(&pool, &target).await?;
+        // Renamed once complete, so an interrupted copy is never taken for a backup.
+        let partial = target.with_extension("tmp");
+        if partial.exists() {
+            std::fs::remove_file(&partial)?;
         }
+        backup(&pool, &partial).await?;
+        std::fs::rename(&partial, &target)?;
     }
     MIGRATOR.run(&pool).await?;
     Ok(pool)

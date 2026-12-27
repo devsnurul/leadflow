@@ -8,8 +8,8 @@
 | Page content | Content Security Policy allows only bundled scripts and local IPC. No remote content |
 | Files | Paths come from system dialogs opened by Rust. Attachments are stored under generated names |
 | SQL | Values are always bound. Sort keys map to fixed SQL |
-| Links | Only `http` and `https` addresses are stored; they open in the user's browser |
-| CSV | Size limit, UTF-8 check. Exported cells that a spreadsheet would run as a formula are prefixed with `'` |
+| Links | Only `http` and `https` addresses are stored; they open in the user's browser. Email and phone links open in their own apps |
+| CSV | Size limit, UTF-8 check. Exported cells that a spreadsheet would run as a formula are prefixed with `'`. This assumes the file is opened as comma-separated |
 | API keys | See below |
 | Errors | The UI gets a readable message. The cause goes to the log file |
 
@@ -23,7 +23,7 @@ Record content is not written to the log.
   removed from error text that a provider echoes back.
 - A key is only sent to the server it was entered for. Changing the server or service removes it.
 - Keys need `https`, except to this computer. Plain `http` without a key is allowed on a private network. Redirects are not
-  followed.
+  followed, and requests to this computer skip the system proxy.
 - Other programs running as the same user can read the credential store. That is a limit of these systems.
 
 Prompts go to the provider the user configured, and to a fallback only if they chose one. OpenAI is told not to store them.

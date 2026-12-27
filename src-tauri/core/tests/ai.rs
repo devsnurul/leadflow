@@ -469,6 +469,27 @@ async fn failover_is_announced_and_only_used_when_configured() {
 }
 
 #[tokio::test]
+async fn a_long_error_page_does_not_hide_what_went_wrong() {
+    let server = serve(vec![Play::Json(401, json!("x".repeat(100_000)))]).await;
+    let s = setup().await;
+    let model = s.model(ProviderKind::Compatible, &server, "m").await;
+    assert_eq!(ai_error(s.chat(&model, &tools_request()).await.0), AiError::Auth);
+}
+
+#[tokio::test]
+async fn absurd_token_counts_do_not_break_the_usage_report() {
+    let usage = json!({"prompt_tokens": i64::MAX, "completion_tokens": i64::MAX});
+    let play = || sse(&[json!({"choices": [{"delta": {"content": "Hi"}, "finish_reason": "stop"}], "usage": usage})]);
+    let server = serve(vec![play(), play()]).await;
+    let s = setup().await;
+    let model = s.model(ProviderKind::Compatible, &server, "m").await;
+    for _ in 0..2 {
+        s.chat(&model, &tools_request()).await.0.unwrap();
+    }
+    assert_eq!(providers::usage(&s.pool, 30).await.unwrap()[0].requests, 2);
+}
+
+#[tokio::test]
 async fn a_silent_server_times_out_and_waiting_can_be_cancelled() {
     let server = serve(vec![Play::Hang(String::new())]).await;
     let s = setup().await;

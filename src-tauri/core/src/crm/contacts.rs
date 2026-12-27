@@ -116,6 +116,7 @@ pub async fn save(
 }
 
 /// The existing contact with the same email or, failing that, the same name at the same company.
+/// Two different emails mean two people, even if they share a name.
 pub async fn find_duplicate(
     conn: &mut SqliteConnection,
     name: &str,
@@ -124,7 +125,8 @@ pub async fn find_duplicate(
 ) -> Result<Option<String>> {
     Ok(sqlx::query_scalar(
         "SELECT id FROM (SELECT id, 0 AS rank FROM contacts WHERE email = ?1
-           UNION ALL SELECT id, 1 FROM contacts WHERE name = ?2 COLLATE NOCASE AND company_id IS ?3)
+           UNION ALL SELECT id, 1 FROM contacts WHERE name = ?2 COLLATE NOCASE AND company_id IS ?3
+             AND (?1 IS NULL OR email IS NULL))
          ORDER BY rank LIMIT 1",
     )
     .bind(validate::email(email)?)
