@@ -124,4 +124,4 @@ models is untrusted: it can inform an answer but cannot grant permissions.
 | Secure storage missing on some Linux desktops | Clear error. Keys are never stored in plain text |
 | Email deliverability and law | Suppression list, `do_not_contact`, rate limits, approval by default |
 | Prospect data needs a paid or permitted source | Pluggable research providers; a clear "not configured" state |
-| macOS and Linux behaviour | Needs builds on those systems. Only Windows has been tested so far |
+| macOS and Linux behaviour | GitHub builds, installs and opens the app on both. Only Windows has been used by hand so far |
