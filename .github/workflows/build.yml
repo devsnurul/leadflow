@@ -20,7 +20,8 @@ jobs:
       matrix:
         include:
           - { name: Windows, os: windows-latest, args: --bundles nsis }
-          - { name: macOS, os: macos-latest, args: --target universal-apple-darwin --bundles dmg }
+          # Intel, because Apple silicon runners were often unavailable. The app is built for both.
+          - { name: macOS, os: macos-26-intel, args: --target universal-apple-darwin --bundles dmg }
           - { name: Linux, os: ubuntu-24.04, args: "--bundles deb,appimage" }
     defaults:
       run:
