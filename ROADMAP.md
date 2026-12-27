@@ -14,7 +14,7 @@ Each phase is finished when its criteria are met and tested.
 | 8 Analytics | Reports, AI usage, sales metrics | Every number comes from stored data and has a test | |
 | 9 Release | Security review, performance, backup and restore UI, installers | Clean install, upgrade and uninstall on Windows, macOS and Linux | |
 
-Note: phases 1 to 3 have been tested on Windows only. Phase 3 has been tested against simulated servers, not yet with a
+Note: phases 1 to 3 have been used by hand on Windows only; GitHub installs and opens the app on macOS and Linux. Phase 3 has been tested against simulated servers, not yet with a
 real provider account.
 
 The approval centre is built in phase 4, because agents must not act before it exists.
