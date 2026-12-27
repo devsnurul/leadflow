@@ -1,0 +1,49 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #151816);
+  --ink: light-dark(#1b1f1d, #e6eae8);
+  --soft: light-dark(#5d6661, #9aa49f);
+  --tint: light-dark(#e4efea, #1e2a25);
+  --line: light-dark(#d3d9d5, #3a433e);
+  --link: light-dark(#1d4d40, #8fc7b1);
+}
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); overflow-x: clip;
+  font: 17px/1.55 "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, Cantarell, "Noto Sans", sans-serif;
+}
+.band { padding: clamp(36px, 5vw, 72px) max(5vw, 16px, calc((100vw - 1120px) / 2)); }
+h1, h2, h3 { line-height: 1.1; text-wrap: balance; margin: 0 0 16px; }
+h1 { font-size: clamp(34px, 5.5vw, 52px); max-width: 16ch; }
+h2 { font-size: clamp(26px, 3.5vw, 34px); }
+h3 { font-size: 20px; margin-top: 36px; }
+p, li { max-width: 66ch; }
+a { color: var(--link); }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+
+.hero { background: #1d4d40; color: #fff; padding-top: 20px; padding-bottom: 0; overflow: hidden; }
+.hero a { color: #fff; }
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; margin-bottom: clamp(32px, 5vw, 64px); }
+nav a { padding-block: 10px; }
+.brand { display: flex; align-items: center; gap: 10px; margin-right: auto; font-weight: 600; text-decoration: none; }
+.shot {
+  display: block; width: 100%; height: auto; margin: 40px 0 -6%;
+  border-radius: 10px 10px 0 0; box-shadow: 0 20px 60px #0006;
+}
+.button {
+  display: inline-block; padding: 12px 22px; border-radius: 6px; font-weight: 600; text-decoration: none;
+  background: var(--link); color: var(--bg);
+}
+.hero .button { background: #8fc7b1; color: #0f1f1a; }
+.tint { background: var(--tint); }
+dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 28px 56px; margin: 28px 0; }
+dt { font-weight: 600; font-size: 19px; }
+dd { margin: 4px 0 0; }
+.note { color: var(--soft); }
+li + li { margin-top: 10px; }
+table { border-collapse: collapse; width: 100%; max-width: 640px; margin: 24px 0; }
+th, td { text-align: left; padding: 12px 16px 12px 0; border-bottom: 1px solid var(--line); }
+footer.band { display: flex; flex-wrap: wrap; gap: 8px 28px; border-top: 1px solid var(--line); padding-block: 28px; }
+footer a { padding-block: 10px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

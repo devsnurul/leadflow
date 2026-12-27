@@ -6,7 +6,9 @@ automation with your own AI provider.
 **Status:** early. The CRM works and AI providers can be connected. Agents, automation, email and analytics are not built yet; see
 [ROADMAP.md](ROADMAP.md).
 
-**Download:** [Releases](https://github.com/nurulislamrimon/leadflow/releases) for Windows, macOS and Linux.
+**Website:** [leadflow-bxm.pages.dev](https://leadflow-bxm.pages.dev)
+
+**Download:** [Releases](https://github.com/devsnurul/leadflow/releases) for Windows, macOS and Linux.
 
 To run it from source:
 

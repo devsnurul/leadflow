@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>LeadFlow AI</title>
+<meta name="description" content="A free desktop CRM for Windows, macOS and Linux that keeps your customer data on your computer.">
+<meta property="og:title" content="LeadFlow AI">
+<meta property="og:description" content="A free desktop CRM that keeps your customer data on your computer.">
+<meta name="theme-color" content="#1d4d40">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hero band">
+  <nav aria-label="Main">
+    <a class="brand" href="/"><img src="icon.svg" alt="" width="32" height="32">LeadFlow AI</a>
+    <a href="#download">Download</a>
+    <a href="https://github.com/devsnurul/leadflow">Source code</a>
+  </nav>
+  <h1>A CRM that stays on your computer</h1>
+  <p>Keep track of leads, companies, contacts and deals in a desktop app. There is no account to create, and your records are not uploaded to a LeadFlow server, because there isn't one.</p>
+  <p><a class="button" href="#download">Download for free</a></p>
+  <picture>
+    <source srcset="board-dark.png" media="(prefers-color-scheme: dark)">
+    <img class="shot" src="board-light.png" width="1320" height="600" alt="The deals board in LeadFlow AI, with sample deals arranged in columns by stage">
+  </picture>
+</header>
+<main>
+  <section class="band">
+    <h2>What you can do with it today</h2>
+    <dl>
+      <div><dt>Organise your sales</dt><dd>Leads, companies, contacts and deals, with tags, custom fields and saved filters. Move deals between stages you define.</dd></div>
+      <div><dt>Remember every conversation</dt><dd>Notes, calls, meetings, tasks and attachments sit on the record they belong to.</dd></div>
+      <div><dt>Bring your data, take it away</dt><dd>Import companies and contacts from CSV. Export any list to CSV.</dd></div>
+      <div><dt>Connect your own AI provider</dt><dd>OpenAI, Anthropic, Gemini, DeepSeek, OpenRouter, Ollama or a compatible server. You can connect, test and track usage now.</dd></div>
+    </dl>
+    <p class="note">This is an early version. AI agents, lead research, automation, email and analytics are planned and not built yet.</p>
+  </section>
+  <section class="band tint">
+    <h2>Where your data goes</h2>
+    <ul>
+      <li>Your records and attachments are stored in a folder on your computer. They are not encrypted, so use full-disk encryption on a laptop or a shared computer.</li>
+      <li>API keys are kept in your system's credential store, not in the database.</li>
+      <li>If you use an AI provider, your prompts go to the provider you chose.</li>
+    </ul>
+  </section>
+  <section class="band" id="download">
+    <h2>Download</h2>
+    <p>Open the releases page, then pick the file for your system under the newest version.</p>
+    <table>
+      <thead><tr><th scope="col">Your system</th><th scope="col">File ending in</th></tr></thead>
+      <tbody>
+        <tr><td>Windows 10 or 11</td><td><code>-setup.exe</code></td></tr>
+        <tr><td>macOS, Intel or Apple silicon</td><td><code>.dmg</code></td></tr>
+        <tr><td>Debian or Ubuntu</td><td><code>.deb</code></td></tr>
+        <tr><td>Other Linux</td><td><code>.AppImage</code></td></tr>
+      </tbody>
+    </table>
+    <p><a class="button" href="https://github.com/devsnurul/leadflow/releases">Open the releases page</a></p>
+    <h3>Your system will warn you the first time</h3>
+    <p>The installers are not signed yet. On Windows, choose <b>More info</b>, then <b>Run anyway</b>. On macOS, try to open the app, then allow it in <b>System Settings &gt; Privacy &amp; Security</b>. Each release includes <code>SHA256SUMS.txt</code> so you can check your download.</p>
+  </section>
+</main>
+<footer class="band">
+  <a href="https://github.com/devsnurul/leadflow/issues">Report a problem</a>
+  <a href="https://github.com/devsnurul/leadflow/blob/main/SECURITY.md">Security</a>
+  <a href="https://github.com/devsnurul/leadflow/blob/main/ROADMAP.md">Roadmap</a>
+</footer>
+</body>
+</html>

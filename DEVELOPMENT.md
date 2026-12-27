@@ -22,6 +22,15 @@ Set `LEADFLOW_LOG=debug` for more detail in the log.
 
 Installers are not signed. Signing needs a Windows certificate and an Apple Developer account (phase 9).
 
+## Download site
+
+`site/` is a static page on Cloudflare Pages (free plan). It links to the GitHub releases page, so a new release needs no change
+here. To publish an edit:
+
+```
+npx wrangler pages deploy site --project-name leadflow --branch main
+```
+
 ## Adding things
 
 - **A field on a record:** migration, the struct, input and `save` in `core/src/crm/`, the type in `src/lib/api.ts`, then a
